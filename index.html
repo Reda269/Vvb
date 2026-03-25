@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Velour Store | المتجر</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #F9F8F6; }
+        .hidden { display: none !important; }
+        .nav-shadow { box-shadow: 0 -5px 20px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body class="pb-24">
+
+    <input type="hidden" id="store-id" value="VELOUR_SECRET_ID_2026">
+
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-6">
+        <div class="bg-white p-8 rounded-[2.5rem] shadow-xl w-full max-w-sm text-center border border-gray-100">
+            <h1 class="text-2xl font-bold mb-2 text-gray-800">مرحباً بك</h1>
+            <p class="text-gray-400 text-xs mb-8">سجل لدخول عالم الأناقة</p>
+            <input type="text" id="user-name" placeholder="الاسم" class="w-full bg-gray-50 p-4 rounded-2xl mb-4 outline-none border-none">
+            <input type="tel" id="user-phone" placeholder="رقم الهاتف" class="w-full bg-gray-50 p-4 rounded-2xl mb-6 outline-none border-none">
+            <button onclick="startApp()" class="w-full bg-[#B07D62] text-white py-4 rounded-2xl font-bold shadow-lg shadow-[#b07d6244]">دخول</button>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden max-w-md mx-auto">
+        <header class="p-6 flex justify-between items-center sticky top-0 bg-[#F9F8F6]/80 backdrop-blur-md z-40">
+            <div>
+                <span class="block text-xl font-bold tracking-tighter text-gray-800">VELOUR</span>
+                <span class="block text-[8px] tracking-[0.4em] text-gray-400 uppercase">Premium Store</span>
+            </div>
+            <div class="bg-white p-2 rounded-full shadow-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-400"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            </div>
+        </header>
+
+        <div id="products-container" class="grid grid-cols-2 gap-4 px-6 mt-4">
+            </div>
+    </div>
+
+    <div id="account-drawer" class="fixed inset-0 bg-black/40 z-50 hidden flex items-end">
+        <div class="bg-white w-full rounded-t-[3rem] p-10 animate-slide-up">
+            <div class="w-12 h-1 bg-gray-200 mx-auto mb-8 rounded-full"></div>
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-[#B07D62] rounded-full mx-auto mb-4 flex items-center justify-center text-white text-3xl font-bold" id="user-icon"></div>
+                <h2 class="text-2xl font-bold text-gray-800" id="acc-name"></h2>
+                <p class="text-gray-500" id="acc-phone"></p>
+            </div>
+            <button onclick="toggleAccount()" class="w-full bg-gray-100 py-4 rounded-2xl font-bold">إغلاق</button>
+        </div>
+    </div>
+
+    <nav id="nav-bar" class="fixed bottom-6 left-6 right-6 bg-white h-20 rounded-[2rem] nav-shadow z-40 flex justify-around items-center border border-gray-50 hidden">
+        <button class="text-gray-400"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></button>
+        
+        <button onclick="toggleAccount()" class="flex flex-col items-center -mt-10">
+            <div class="bg-[#B07D62] p-4 rounded-full text-white border-4 border-[#F9F8F6] shadow-xl shadow-[#b07d6255]">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            </div>
+            <span class="text-[10px] font-bold text-[#B07D62] mt-1">حسابي</span>
+        </button>
+
+        <button class="text-gray-400"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+    </nav>
+
+    <script>
+        // *** ضع هنا مفتاح Firebase الخاص بك ***
+        const config = { apiKey: "YOUR_API_KEY", databaseURL: "YOUR_DB_URL", projectId: "YOUR_ID" };
+        firebase.initializeApp(config);
+        const db = firebase.database();
+        const STORE_ID = document.getElementById('store-id').value;
+
+        window.onload = () => {
+            const saved = JSON.parse(localStorage.getItem('velour_user'));
+            if(saved) showApp(saved);
+        };
+
+        function startApp() {
+            const name = document.getElementById('user-name').value;
+            const phone = document.getElementById('user-phone').value;
+            if(name && phone) {
+                const user = { name, phone };
+                localStorage.setItem('velour_user', JSON.stringify(user));
+                db.ref(`stores/${STORE_ID}/customers`).push(user);
+                showApp(user);
+            }
+        }
+
+        function showApp(user) {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('nav-bar').classList.remove('hidden');
+            document.getElementById('acc-name').innerText = user.name;
+            document.getElementById('acc-phone').innerText = user.phone;
+            document.getElementById('user-icon').innerText = user.name[0].toUpperCase();
+            listenForNewProducts();
+        }
+
+        function listenForNewProducts() {
+            db.ref(`stores/${STORE_ID}/products`).on('value', snap => {
+                const container = document.getElementById('products-container');
+                container.innerHTML = '';
+                const data = snap.val();
+                for(let id in data) {
+                    const p = data[id];
+                    container.innerHTML += `
+                        <div class="bg-white p-3 rounded-[2rem] shadow-sm border border-gray-50">
+                            <img src="${p.img}" class="w-full h-40 object-cover rounded-[1.5rem] mb-3">
+                            <h4 class="font-bold text-[10px] text-gray-700 truncate">${p.name}</h4>
+                            <p class="text-[#B07D62] font-bold text-xs mb-3">${p.price}</p>
+                            <div class="flex gap-2">
+                                <a href="${p.img}" download class="flex-1 bg-gray-50 text-[9px] py-2 rounded-xl text-center font-bold">حفظ</a>
+                                <button class="flex-1 bg-[#0084FF11] text-[#0084FF] text-[9px] py-2 rounded-xl font-bold">شراء</button>
+                            </div>
+                        </div>`;
+                }
+            });
+        }
+
+        function toggleAccount() { document.getElementById('account-drawer').classList.toggle('hidden'); }
+    </script>
+{
+  "type": "service_account",
+  "project_id": "web123-3a04f",
+  "private_key_id": "439cc4c580e4f86dc30aea0da76ee37bb6e83f80",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDUfmapmMeFUDPZ\nRapVw5DhO76pmiFcmoSUDW8kYiKSdb5z9ONHib/xBT5TbEA6WApzA4323MVrKFvO\nuXXwGJLpwM5HlMClZkvFcasgmPd7ZRVmL6QuHXarKe2lwjUI8fbOkLDlaQPVxMq2\nLS2qyRXz7AdwB4zGz6cE3/QDDpQbKdjFf4/eSARfwqNbVk/e0q9oIYcrM7mQ8Lh1\nxa2RfXMZhevsk36D9iTf1QTPuv6kpwC6x9/4kogAIMrEevRgAgpBH0ls9ZpLLgQx\njeGjhzxwRvKJu9NKL/HKTf8oxf3NnYQdBjEqqE6wv3/2TqeRv+pW77cv6bynE1lF\nTQ4MnJk7AgMBAAECggEAHk0CqV8r3wrCGf12ffxWhd0Adyw6DaZ1uVb2aPhwIvUU\npMcK5yycE5ZtKMrgQxxC1oZvPACHS5yEWu9/WIQTOa9QuvcEnDwAxLWiHWfdV9ng\n5KLD2qpA6G92KpONqdThyNrryWA24nN0JJOUq4Hj1itAyZeKBN+fhXEaA/A+67sX\n/I0NHjOSuUL77ORgeZZ5Xz9gmuqwrnRHk5PlctvXXSTslAPmQCHPIrgYSVxU8uRW\n3l2vzLEI/oWzKpQbhCIMpa0mBJXb5RMSqIIbwPTXJUeopuCWzBkLVIw4knEh2Zy8\nABlpKF/xeu/JrzqzG+7hmIlUtSfXAKge+QvT40y6gQKBgQDzCCk99OWYo/DtWp+/\nCSEyfO8VhrSfw+bL/fBCOM5rWuq/vPDVQI38nNhmg++0/mxvE1Jb7QrK4/szN5b6\nSHUbNCj0xFx2AkCD/3l82VDOoiIuauYzBq4ZzkgJV9PTJrR/UsLd5w39xL+/PGQy\n/zFFFoyoWvkvCuEgeUnNFp+hKwKBgQDf1RYQcZoPDFhqzWNTWMWa27CtMAoNBcV+\niIov9IjpLt/dTdP67mBTFyRZAXyDooqCYscgDIexScPhGl6kShgSFcnaLlqr90mM\nvChdjBF2n2N2U7AbJlQYHUXY7OneGDYdPRgCYvJ4zP3WKBAoWMtFUVPBsnIQiWj7\ncLwBZUxAMQKBgF18lDDLFc7DsZf8NlsMLgL34BhNuwmCGDP8OQGgTHcrgAXFrna5\n4GR+CRhWRE1BWYDY0+OcqXwmeqjXB3K7kKCoTeDp8A9NCng8PAV0qwrxf2iPooGa\nXjp7CWberBMbXm9j7KXjjZRCrOfpWTnsxI0pAW55oEUiUDtnrKYBv+IFAoGBAKM2\nkfwzmg7XBbH7Si4AUTb2cwIWQX31c2kszvbg7OR71aldkvEq2Po9qbdtKgoif7VL\nqb9o45kXHMoLnG9Xx+2IDcQWgO9cRjllCloMRL+mwbQKmiNx82gSEFh5iJ72MJ9p\naRR0ajJD5+Q9GmsRNEe7YcOgBySfzflq3ux1nQBBAoGAeuTElOmLibN4xSH8o/5+\nzcVue9+UdlsQnaJvRJCL6G2THH6dXMblkNCmR9wRmf2lrj3ZC9Up8aR9BPK0gRNm\nVN79nAz5JLzVhojDzAWHyCBebjdsd+3i/hpHERJ4/XsFmcaBGaBFKmWR4ZYLzG9U\n5ZImXfBZLV4mGgzviNRioMs=\n-----END PRIVATE KEY-----\n",
+  "client_email": "firebase-adminsdk-fbsvc@web123-3a04f.iam.gserviceaccount.com",
+  "client_id": "111657102725499946830",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/firebase-adminsdk-fbsvc%40web123-3a04f.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}
+</body>
+</html>
